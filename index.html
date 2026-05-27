@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>113年全台遊蕩犬數據分析 - 宋以翔</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <style>
+        :root {
+            --primary: #e63946;
+            --bg: #ffffff;
+            --gray-light: #f8f9fa;
+            --text: #2d3436;
+        }
+
+        body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 40px 20px; }
+        
+        header { text-align: center; padding: 80px 0; }
+        h1 { font-size: 3rem; margin: 0; color: var(--primary); font-weight: 800; }
+        .author { color: #636e72; font-size: 1.2rem; margin-top: 10px; }
+
+        .intro { background: var(--gray-light); padding: 40px; border-radius: 30px; margin: 50px 0; line-height: 1.8; border: 1px solid #eee; }
+
+        .dashboard { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; margin-top: 50px; align-items: start; }
+
+        /* 使用來源圖片作為底圖的地圖容器 */
+        .map-container { 
+            position: relative; 
+            background: #fff; 
+            border-radius: 30px; 
+            padding: 20px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        #taiwan-base-img { 
+            width: 100%; 
+            max-width: 500px; 
+            height: auto; 
+            display: block; 
+            margin: 0 auto;
+            /* 模擬來源圖片的陰影效果 */
+            filter: drop-shadow(10px 10px 15px rgba(0,0,0,0.1));
+        }
+
+        /* 熱度圓圈標記樣式 */
+        .dot-marker {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            transition: transform 0.3s, filter 0.3s;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .dot-marker:hover { transform: translate(-50%, -50%) scale(1.3); filter: brightness(1.2); }
+
+        /* 資訊面板 */
+        .info-panel { background: #fff; border-radius: 30px; padding: 40px; border: 1px solid #f0f0f0; box-shadow: 0 20px 40px rgba(0,0,0,0.08); position: sticky; top: 40px; }
+        .info-panel h2 { font-size: 2.2rem; border-bottom: 4px solid var(--primary); display: inline-block; margin-bottom: 25px; }
+        .stat-group { background: var(--gray-light); padding: 20px; border-radius: 15px; margin-bottom: 12px; }
+        .label { font-size: 0.85rem; color: #636e72; display: block; }
+        .value { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+
+        /* 全台排序列表 */
+        .rank-section { margin-top: 80px; }
+        .bar-item { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f2f6; cursor: pointer; }
+        .bar-name { width: 100px; font-weight: 600; font-size: 0.9rem; }
+        .bar-track { flex-grow: 1; height: 12px; background: #eee; border-radius: 6px; margin: 0 20px; overflow: hidden; }
+        .bar-fill { height: 100%; background: #457b9d; width: 0; }
+        .bar-per { width: 50px; font-weight: 700; color: #457b9d; text-align: right; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="gsap-hero">
+        <h1>臺灣遊蕩犬分析報告</h1>
+        <div class="author">作者：宋以翔</div>
+        <p>全國估計總數：<strong>141,584</strong> 隻</p>
+    </header>
+
+    <section class="intro gsap-fade">
+        <h2>前言</h2>
+        <p>
+            本分析網頁旨在呈現 113 年臺灣各縣市遊蕩犬的分佈現況。遊蕩犬議題涉及動物福祉、公共安全及生態平衡，透過視覺化地圖與數據排序，我們能更清晰地識別出資源分配的優先區域。數據來源嚴謹對標**內政部社會經濟資料服務平台** 112 年 12 月的人口統計 [1]，以及 113 年全國遊蕩犬估計數調查。這份報告希望能引發社會對城鄉環境管理與人犬衝突議題的深度關注。
+        </p>
+    </section>
+
+    <div class="dashboard">
+        <!-- 套用來源圖片的地圖區塊 -->
+        <div class="map-container gsap-reveal" id="map-parent">
+            <h3 style="color:#636e72; margin-bottom:20px;">全台區域熱度互動圖 (以來源圖片為底)</h3>
+            <div style="position: relative; display: inline-block;">
+                <img src="Wgl2HCOYQN7Ec8jxd62dJA_b.jpg" id="taiwan-base-img" alt="台灣底圖">
+                <!-- 互動標記將由 JavaScript 根據數據生成並定位 -->
+            </div>
+        </div>
+
+        <!-- 數據資訊板 -->
+        <div class="info-panel gsap-reveal">
+            <div id="hint-text"><h3>點擊地圖圓圈標記</h3><p>即時顯示 113 年各縣市數據指標</p></div>
+            <div id="data-card" style="display:none">
+                <h2 id="city-title">縣市名稱</h2>
+                <div class="stat-group"><span class="label">113年遊蕩犬估計數</span><span class="value" id="dog-v">0 隻</span></div>
+                <div class="stat-group"><span class="label">每百人遊蕩犬數</span><span class="value" id="per-v" style="color:#2ecc71">0 隻</span></div>
+                <div class="stat-group"><span class="label">總人口數 (112.12)</span><span class="value" id="pop-v" style="color:#3498db">0 人</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全地區排序橫條圖 -->
+    <section class="rank-section gsap-reveal">
+        <h2>全台 22 縣市：每百人遊蕩犬數排序</h2>
+        <div id="rank-chart"></div>
+    </section>
+</div>
+
+<script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    // 整合來源數據 [1]
+    const allRegions = [
+        { name: "臺東縣", x: "78%", y: "78%", count: 8551, per: 4.04, pop: "211,544" },
+        { name: "嘉義縣", x: "40%", y: "68%", count: 16944, per: 3.50, pop: "484,560" },
+        { name: "花蓮縣", x: "82%", y: "45%", count: 6983, per: 2.20, pop: "317,489" },
+        { name: "南投縣", x: "65%", y: "55%", count: 9644, per: 2.02, pop: "477,094" },
+        { name: "苗栗縣", x: "48%", y: "38%", count: 7403, per: 1.38, pop: "534,575" },
+        { name: "屏東縣", x: "55%", y: "88%", count: 10024, per: 1.26, pop: "794,997" },
+        { name: "臺南市", x: "32%", y: "78%", count: 19990, per: 1.07, pop: "1,859,946" },
+        { name: "彰化縣", x: "38%", y: "52%", count: 9313, per: 0.75, pop: "1,239,048" },
+        { name: "臺中市", x: "48%", y: "45%", count: 8542, per: 0.30, pop: "2,845,909" },
+        { name: "高雄市", x: "42%", y: "85%", count: 10200, per: 0.37, pop: "2,737,941" },
+        { name: "新北市", x: "75%", y: "15%", count: 9982, per: 0.25, pop: "4,041,120" },
+        { name: "臺北市", x: "78%", y: "10%", count: 1908, per: 0.08, pop: "2,511,886" },
+        { name: "澎湖縣", x: "12%", y: "65%", count: 520, per: 0.48, pop: "107,739" },
+        { name: "金門縣", x: "8%", y: "35%", count: 167, per: 0.12, pop: "144,149" },
+        { name: "連江縣", x: "15%", y: "10%", count: 26, per: 0.19, pop: "14,039" }
+    ];
+
+    // 初始化頁面動畫
+    gsap.from(".gsap-hero", { opacity: 0, y: 50, duration: 1 });
+
+    // 生成熱度標記並根據數量變色
+    const mapWrapper = document.querySelector('#map-parent > div');
+    allRegions.forEach(city => {
+        const marker = document.createElement('div');
+        marker.className = 'dot-marker';
+        
+        // 設定標記大小與顏色級距 (紫色 > 紅色 > 橘色)
+        const size = 15 + (Math.sqrt(city.count) * 0.3);
+        let color = "#f39c12"; // 橘黃
+        if(city.count > 15000) color = "#8e44ad"; // 紫色
+        else if(city.count > 10000) color = "#e63946"; // 紅色
+
+        marker.style.width = `${size}px`;
+        marker.style.height = `${size}px`;
+        marker.style.backgroundColor = color;
+        marker.style.left = city.x;
+        marker.style.top = city.y;
+
+        marker.onclick = () => updateUI(city.name);
+        mapWrapper.appendChild(marker);
+    });
+
+    // 動態生成排序列表
+    const rankChart = document.getElementById('rank-chart');
+    allRegions.sort((a,b) => b.per - a.per).forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'bar-item';
+        div.onclick = () => updateUI(item.name);
+        const w = (item.per / 4.04) * 100;
+        div.innerHTML = `<span class="bar-name">${item.name}</span><div class="bar-track"><div class="bar-fill" data-w="${w}%"></div></div><span class="bar-per">${item.per}</span>`;
+        rankChart.appendChild(div);
+    });
+
+    // 數據面板更新
+    function updateUI(cityName) {
+        const d = allRegions.find(x => x.name === cityName);
+        if(!d) return;
+        document.getElementById('hint-text').style.display = 'none';
+        const card = document.getElementById('data-card');
+        card.style.display = 'block';
+        document.getElementById('city-title').innerText = d.name;
+        document.getElementById('dog-v').innerText = d.count.toLocaleString() + " 隻";
+        document.getElementById('pop-v').innerText = d.pop + " 人";
+        document.getElementById('per-v').innerText = d.per + " 隻";
+        gsap.from(card, { opacity: 0, x: 20, duration: 0.4 });
+    }
+
+    // GSAP 滾動動畫
+    gsap.utils.toArray(".bar-fill").forEach(bar => {
+        gsap.to(bar, { width: bar.getAttribute('data-w'), duration: 1.5, scrollTrigger: { trigger: bar, start: "top 95%" } });
+    });
+    gsap.utils.toArray(".gsap-reveal").forEach(el => {
+        gsap.from(el, { opacity: 0, y: 40, duration: 1, scrollTrigger: { trigger: el, start: "top 85%" } });
+    });
+</script>
+
+</body>
+</html>
